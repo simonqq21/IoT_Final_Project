@@ -1,0 +1,154 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd">
+
+<form id="f" action="http://localhost:8000/estimate_station_occupancy" method="get">
+    <div>
+        <label for="start_date">Start datetime</label>
+        <input type="datetime-local" name="start_date" id="start_date" value="2026-01-01" />
+    </div>
+    <div>
+        <label for="start_station_index">Start Station Index</label>
+        <input type="number" name="start_station_index" id="start_station_index" value="1" />
+    </div>
+    <div>
+        <label for="end_station_index">End Station Index</label>
+        <input type="number" name="end_station_index" id="end_station_index" value="1" />
+    </div>
+    <div>
+        <label for="avg_speed">Avg. speed (kph)</label>
+        <input type="number" name="avg_speed" id="avg_speed" value="16" />
+    </div>
+    <div>
+        <input type="submit" value="Submit">
+    </div>
+</form>
+<div>
+    <span>Start Station Occupancy: </span>
+    <span id="start_station_occupancy"></span>
+</div>
+<div>
+    <span>Distance (km): </span>
+    <span id="distance_km"></span>
+</div>
+<div>
+    <span>Trip Duration (min): </span>
+    <span id="trip_duration"></span>
+</div>
+<!-- <div>
+    <span>End Time: </span>
+    <span id="end_time"></span>
+</div> -->
+<div>
+    <span>End Station Occupancy: </span>
+    <span id="end_station_occupancy"></span>
+</div>
+<div id="nearest_station_to_start_station">
+    <div>
+        <span>Recommended start station id: </span>
+        <span id="nearest_station_to_start_station_index"></span>
+    </div>
+    <div>
+        <span>Distance from start station (km): </span>
+        <span id="nearest_station_to_start_station_distance"></span>
+    </div>
+</div>
+<div id="nearest_station_to_end_station">
+    <div>
+        <span>Recommended end station id: </span>
+        <span id="nearest_station_to_end_station_index"></span>
+    </div>
+    <div>
+        <span>Distance from end station (km): </span>
+        <span id="nearest_station_to_end_station_distance"></span>
+    </div>
+</div>
+<script>
+    const low_occupancy_threshold = 0.1;
+
+    let dtnow = new Date();
+    // alert(dtnow.toISOString().slice(0, 16));
+    document.getElementById("start_date").value = '2026-01-01T16:05';
+
+    document.getElementById("nearest_station_to_start_station").style.display = "none";
+    document.getElementById("nearest_station_to_end_station").style.display = "none";
+
+    async function form_submit(ev) {
+        // alert("preventDefault");
+        ev.preventDefault();
+        const params = new URLSearchParams();
+        params.append("start_date", document.getElementById("start_date").value);
+        params.append("start_station_index", document.getElementById("start_station_index").value);
+        params.append("end_station_index", document.getElementById("end_station_index").value);
+        params.append("avg_speed", document.getElementById("avg_speed").value);
+
+        const url = `http://localhost:8000/estimate_station_occupancy?${params}`;
+        // alert(url);
+
+        try {
+            const response = await fetch(url);
+            if (!response.ok) {
+                throw new Error(`Response status: ${response.status}`);
+            }
+
+            const result = await response.json();
+            console.log(result);
+
+            if (result.start_station_occupancy < low_occupancy_threshold) {
+                document.getElementById("start_station_occupancy").style.color = "red";
+
+            } else {
+                document.getElementById("start_station_occupancy").style.color = "green";
+            }
+            if (result.end_station_occupancy > 1 - low_occupancy_threshold) {
+                document.getElementById("end_station_occupancy").style.color = "red";
+
+            } else {
+                document.getElementById("end_station_occupancy").style.color = "green";
+            }
+            document.getElementById("start_station_occupancy").innerHTML = (result.start_station_occupancy).toFixed(2);
+            document.getElementById("distance_km").innerHTML = (result.distance_km).toFixed(2);
+            document.getElementById("trip_duration").innerHTML = (result.trip_duration / 60).toFixed(2);
+            // document.getElementById("end_time").innerHTML = result.end_time;
+            document.getElementById("end_station_occupancy").innerHTML = (result.end_station_occupancy).toFixed(2);
+
+            if (result.start_station_below_threshold) {
+                document.getElementById("nearest_station_to_start_station").style.display = "block";
+                document.getElementById("nearest_station_to_start_station_index").innerHTML = result.nearest_station_to_start_station_index;
+                document.getElementById("nearest_station_to_start_station_distance").innerHTML = (result.nearest_station_to_start_station_distance).toFixed(2);
+            } else {
+                document.getElementById("nearest_station_to_start_station").style.display = "none";
+            }
+
+            if (result.end_station_above_threshold) {
+                document.getElementById("nearest_station_to_end_station").style.display = "block";
+                document.getElementById("nearest_station_to_end_station_index").innerHTML = result.nearest_station_to_end_station_index.toString();
+                document.getElementById("nearest_station_to_end_station_distance").innerHTML = (result.nearest_station_to_end_station_distance).toFixed(2);
+            } else {
+                document.getElementById("nearest_station_to_end_station").style.display = "none";
+            }
+
+        } catch (error) {
+            console.error(error.message);
+        }
+
+
+        // try {
+        //     const response = await fetch(url, {
+        //         mode: 'no-cors'
+        //     });
+        //     if (!response.ok) {
+        //         throw new Error(`Response status: ${response.status}`);
+        //     }
+
+        //     const text = await response.text();
+        //     console.log(text);
+        // } catch (e) {
+        //     console.error(e);
+        // }
+
+
+        // document.getElementById("f").submit();
+        // alert(result);
+    }
+
+    document.getElementById("f").onsubmit = form_submit;
+</script>
